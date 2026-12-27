@@ -4,7 +4,7 @@ const { join } = require('node:path')
 const { mkdirSync, mkdtempSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { setTimeout: delay } = require('node:timers/promises')
-const smoke = !app.isPackaged && process.argv.includes('--smoke')
+const smoke = process.argv.includes('--smoke')
 if (smoke) app.setPath('userData', mkdtempSync(join(tmpdir(), 'nekotave-smoke-')))
 let host, win, quitting = false, hostExit
 function finish(code = 0) {
@@ -35,7 +35,13 @@ async function run() {
   const node = process.platform === 'win32' ? 'node.exe' : 'node'
   const execPath = app.isPackaged ? join(process.resourcesPath, 'runtime', node) : process.env.npm_node_execpath || node
   const args = smoke ? ['--smoke'] : process.argv.includes('--no-sources') ? ['--no-sources'] : []
-  host = fork(script, args, { cwd, execPath, execArgv: [] })
+  const env = { ...process.env }
+  if (process.platform === 'darwin' && !env.LIBMPV_PATH) {
+    const prefix = process.arch === 'arm64' ? '/opt/homebrew' : '/usr/local'
+    const library = join(prefix, 'opt/mpv/lib/libmpv.2.dylib')
+    if (require('node:fs').existsSync(library)) env.LIBMPV_PATH = library
+  }
+  host = fork(script, args, { cwd, execPath, execArgv: [], env })
   hostExit = new Promise(resolve => host.once('close', code => {
     resolve(code)
     if (!quitting) fail(Error('本机服务已退出'))
