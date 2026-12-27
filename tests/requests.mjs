@@ -1,0 +1,38 @@
+import {serve} from '../web.ts'
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+const app=await serve([], '/tmp/room.db',true)
+const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
+try {
+ app.ctx.sources.register({id:'test',name:'test',async locate(){throw Error()},async resolve(){throw Error()},async search(q){return [1,2].map(i=>({sourceId:'test',trackId:String(i),title:q+i,artist:null,album:null,duration:null}))}})
+ const admin=await browser.newPage(), guest=await browser.newPage({viewport:{width:375,height:780}})
+ for(const p of [admin,guest]){p.setDefaultTimeout(5000);p.on('pageerror',e=>console.log(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,150))})}
+ const click=(p,name)=>p.getByRole('button',{name,exact:true}).first().click()
+ await admin.goto(app.url);await admin.getByLabel('控制码').fill(app.token);await click(admin,'连接');await click(admin,'在线点歌');await click(admin,'开启点歌')
+ const link=await admin.locator('aside a[href*="/invite#"]').getAttribute('href')
+ assert(!link.includes(app.token));assert(await admin.getByAltText('点歌二维码').evaluate(img=>img.naturalWidth>0))
+ await guest.goto(link);await guest.getByPlaceholder('搜索歌名或歌手').waitFor();await guest.reload();await guest.getByPlaceholder('搜索歌名或歌手').fill('测试');await click(guest,'搜索');await click(guest,'点歌')
+ await guest.getByText('已提交，等待审核').waitFor();await click(guest,'点歌');await guest.getByText('已在审核或播放队列中').waitFor()
+ await guest.getByRole('button',{name:'点歌',exact:true}).last().click();await guest.getByText(/秒再点歌/).waitFor()
+ assert.equal(app.ctx.queue.snapshot().items.length,0);await click(admin,'通过');await guest.locator('#queue').getByText('测试1').waitFor()
+ assert.equal(app.ctx.queue.snapshot().items.length,1);await click(admin,'关闭点歌');await guest.getByText(/邀请已失效/).waitFor();await click(admin,'开启点歌')
+ const fresh=await admin.locator('aside a[href*="/invite#"]').getAttribute('href')
+ assert.notEqual(fresh,link);await guest.reload();await guest.getByText(/邀请已失效/).waitFor()
+ await guest.goto(fresh);await guest.getByPlaceholder('搜索歌名或歌手').fill('测试');await click(guest,'搜索');await guest.getByRole('button',{name:'点歌',exact:true}).last().click()
+ await click(admin,'拒绝');await guest.locator('#pending').getByText('暂无歌曲').waitFor();assert.equal(app.ctx.queue.snapshot().items.length,1)
+ await guest.locator('#history').getByText(/已拒绝/).waitFor()
+ await click(admin,'点歌设置');await admin.getByRole('button',{name:'保存设置'}).click({trial:true})
+ await admin.getByLabel('新点歌需要审核').uncheck();await admin.getByLabel('冷却秒数').fill('0')
+ await click(admin,'保存设置');await admin.getByText('设置已保存').waitFor()
+ await guest.getByText(/免审核/).waitFor();await guest.getByPlaceholder('访客').fill('小猫')
+ await guest.getByRole('button',{name:'点歌',exact:true}).last().click()
+ await guest.locator('#history').getByText('小猫 已入队',{exact:false}).waitFor()
+  assert.equal(app.ctx.queue.snapshot().items.length,2)
+ await guest.context().setOffline(true)
+ await guest.getByText(/连接中断/).waitFor()
+ await guest.context().setOffline(false)
+ guest.setDefaultTimeout(15000)
+ await guest.locator('#history').getByText(/小猫 已入队/).waitFor()
+ assert.equal(app.ctx.queue.snapshot().items.length,2)
+ console.log('requests OK')
+} finally {await browser.close();await app.shutdown()}

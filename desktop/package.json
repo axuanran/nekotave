@@ -1,0 +1,1 @@
+{"name":"nekotave-desktop","productName":"Nekotave","version":"0.1.0","private":true,"main":"main.cjs","scripts":{"start":"electron .","smoke":"electron . --smoke","stage":"node stage.mjs","test":"node --test sources.test.mjs"},"devDependencies":{"electron":"45.8.2"}}

@@ -1,0 +1,17 @@
+[
+  {"id":"database","name":"@cordisjs/plugin-database"},
+  {"id":"sqlite","name":"@cordisjs/plugin-database-sqlite","config":{"path":"music.db"}},
+  {"id":"sources","name":"./plugins/sources/index.ts"},
+  {"id":"library","name":"./plugins/library/index.ts"},
+  {"id":"collections","name":"./plugins/collections/index.ts"},
+  {"id":"local","name":"./plugins/source-local/index.ts"},
+  {"id":"scan","name":"./plugins/scan/index.ts","config":{"roots":[]}},
+  {"id":"cache","name":"./plugins/cache/index.ts","config":{"limit":536870912}},
+  {"id":"queue","name":"./plugins/queue/index.ts"},
+  {"id":"engine","name":"./plugins/engine-libmpv/index.ts","config":{"nullAudio":false}},
+  {"id":"player","name":"./plugins/player/index.ts"},
+  {"id":"actions","name":"./plugins/actions/index.ts"},
+  {"id":"preferences","name":"./plugins/preferences/index.ts"},
+  {"id":"track-actions","name":"./plugins/track-actions/index.ts"},
+  {"id":"cli","name":"./plugins/cli/index.ts"}
+]

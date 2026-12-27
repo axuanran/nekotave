@@ -1,0 +1,45 @@
+{
+  "name": "music",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "check": "tsc --noEmit --strict --skipLibCheck --target es2023 --module preserve --allowImportingTsExtensions main.ts web.ts tests/*.ts",
+    "start": "node main.ts",
+    "web": "node web.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "workspaces": [
+    "plugins/*"
+  ],
+  "private": true,
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "cordis": "4.0.0-rc.10",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=24.4"
+  },
+  "overrides": {
+    "@cordisjs/sql-utils": "6.2.0"
+  },
+  "dependencies": {
+    "@cordisjs/plugin-database": "4.2.0",
+    "@cordisjs/plugin-database-sqlite": "5.2.0",
+    "@cordisjs/plugin-loader": "1.0.0-rc.7",
+    "@cordisjs/plugin-server": "1.6.2",
+    "@cordisjs/plugin-timer": "1.1.2",
+    "@cordisjs/plugin-webui": "0.8.2",
+    "music-metadata": "13.6.3",
+    "qrcode-generator": "2.0.4"
+  }
+}
