@@ -11,7 +11,7 @@ async function copy(src,dest) {
   await copyFile(src,dest)
 }
 const host = join(out,'host')
-for (const name of ['main.cjs','manager.cjs','manager.js','manager.html','manager-preload.cjs','preload.cjs','sources.mjs','package.json'])
+for (const name of ['main.cjs','win-mpv.cjs','manager.cjs','manager.js','manager.html','manager-preload.cjs','preload.cjs','sources.mjs','package.json'])
   await copy(join(import.meta.dirname,name),join(out,'app',name))
 const plugins = 'actions cache cli collections engine-libmpv library output-browser player preferences queue requests scan source-local sources track-actions web'.split(' ')
 const files = ['desktop/host.mjs','desktop/sources.mjs','main.ts','web.ts','music.json','package.json','package-lock.json',

@@ -40,6 +40,17 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libmpv2 xvfb fakeroot binutils
       - run: npm run dist
+      - name: Test packaged Windows player with fresh libmpv install
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Remove-Item Env:LIBMPV_PATH -ErrorAction SilentlyContinue
+          $env:NEKOTAVE_SMOKE_MARKER = Join-Path $env:RUNNER_TEMP 'nekotave-smoke.ok'
+          $p = Start-Process -FilePath .\dist\win-unpacked\Nekotave.exe -ArgumentList '--smoke' -PassThru -RedirectStandardOutput smoke.log -RedirectStandardError smoke.err
+          if (!$p.WaitForExit(360000)) { $p.Kill($true); throw 'Desktop smoke timeout' }
+          $p.WaitForExit()
+          Get-Content smoke.log,smoke.err
+          if ($p.ExitCode -ne 0 -or !(Test-Path $env:NEKOTAVE_SMOKE_MARKER)) { throw 'Windows playback failed' }
       - name: Test packaged Linux player
         if: runner.os == 'Linux'
         run: |
@@ -82,4 +93,4 @@ jobs:
             test -s "Nekotave-${GITHUB_REF_NAME#desktop-v}-$suffix"
           done
           sha256sum Nekotave-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Nekotave $GITHUB_REF_NAME" --notes "Unsigned preview. Node included; install libmpv separately. Only local music is included. Setup: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/desktop/README.md" Nekotave-* SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Nekotave $GITHUB_REF_NAME" --notes "Unsigned preview. Node included; Windows offers libmpv setup on first launch. Only local music is included. Setup: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/desktop/README.md" Nekotave-* SHA256SUMS

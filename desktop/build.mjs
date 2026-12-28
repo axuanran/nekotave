@@ -29,6 +29,8 @@ try {
       for (const name of ['host','runtime']) {
         await cp(join(stage,name),join(resources,name),{recursive:true,verbatimSymlinks:true})
       }
+      // The Windows mpv build imports Vulkan. Reuse Electron's loader beside the Host executable.
+      if (electronPlatformName === 'win32') await cp(join(appOutDir,'vulkan-1.dll'),join(resources,'runtime','vulkan-1.dll'))
       execFileSync(join(resources,'runtime',process.platform==='win32'?'node.exe':'node'),
         ['-e',"require('koffi'); require.resolve('cordis')"],{cwd:join(resources,'host')})
       if (electronPlatformName === 'darwin') {

@@ -4,11 +4,11 @@
 
 ## 安装预览版
 
-内置独立 Node 26 和本地音源，不含第三方音源。**仍需要系统 libmpv**，不必安装开发工具或 npm。请核对发行页的 SHA256SUMS；当前没有受信任的发行签名或 macOS 公证。
+内置独立 Node 26 和本地音源，不含第三方音源。Windows 可在首次启动时下载 libmpv，其他平台使用系统 libmpv。不必安装开发工具或 npm。请核对发行页的 SHA256SUMS；当前没有受信任的发行签名或 macOS 公证。
 
 - Debian 12 / Ubuntu 24.04 x64：优先 `sudo apt install ./Nekotave-*-linux-amd64.deb`，自动解析 libmpv2。AppImage 需要系统 libmpv2 和 FUSE 2，先 `chmod +x Nekotave-*.AppImage`，再以普通用户运行。
 - macOS：按 CPU 选 arm64 或 x64 DMG，安装同架构 `brew install mpv`，将应用拖入 Applications。自动查找 Homebrew 默认目录，也可指定 `LIBMPV_PATH`。仅本地临时签名，Gatekeeper 可能阻止启动。
-- Windows x64：选择安装版或带 portable 后缀的单文件版。先准备受信任的 x64 libmpv 开发包（不是只有 mpv.exe 的播放器），将 `LIBMPV_PATH` 用户环境变量设为 `mpv-2.dll` 的绝对路径，相关依赖放在同目录，重新打开应用。单文件版仍将用户设置保存在系统用户目录。
+- Windows x64：安装版和 portable 版首次运行选择「下载并启动」。从 GitHub 获取 [shinchiro x64 libmpv](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210) 及 [7zr](https://github.com/ip7z/7zip/releases/tag/26.06)，按固定 SHA-256 校验工具、压缩包和 DLL，解压后清理临时文件。下次启动无需联网。离线可选可信的 x64 `libmpv-2.dll`（不是 mpv.exe）。两种版本共用用户数据目录；要重选可在退出后移除 `userData/host/libmpv/custom-path.txt`。环境变量 `LIBMPV_PATH` 优先于以上设置。
 
 ## 开发运行
 

@@ -16,14 +16,17 @@ function finish(code = 0) {
   if (host.connected) host.send('stop', () => {})
   hostExit.then(status => {
     clearTimeout(timer)
-    if (smoke && status === 0 && !code) console.log('Nekotave desktop shutdown OK')
+    if (smoke && status === 0 && !code) {
+      console.log('Nekotave desktop shutdown OK')
+      if (process.env.NEKOTAVE_SMOKE_MARKER) writeFileSync(process.env.NEKOTAVE_SMOKE_MARKER,'OK',{flag:'wx'})
+    }
     app.exit(status === 0 ? code : 1)
   })
 }
 function fail(error) {
   if (quitting) return
   if (smoke) console.error(error)
-  else dialog.showErrorBox('Nekotave', '无法启动本机播放器。请确认 libmpv 和主工程依赖已安装。\n' + error.message)
+  else dialog.showErrorBox('Nekotave', '本机播放器运行失败。\n' + error.message)
   finish(1)
 }
 async function run() {
@@ -36,21 +39,28 @@ async function run() {
   const execPath = app.isPackaged ? join(process.resourcesPath, 'runtime', node) : process.env.npm_node_execpath || node
   const args = smoke ? ['--smoke'] : process.argv.includes('--no-sources') ? ['--no-sources'] : []
   const env = { ...process.env }
+  if (process.platform === 'win32' && app.isPackaged && !env.LIBMPV_PATH) {
+    const library = await require('./win-mpv.cjs').resolveMpv(join(cwd,'libmpv'),dialog,
+      (...args) => require('electron').net.fetch(...args),smoke)
+    if (!library || quitting) return finish()
+    env.LIBMPV_PATH = library
+  }
   if (process.platform === 'darwin' && !env.LIBMPV_PATH) {
     const prefix = process.arch === 'arm64' ? '/opt/homebrew' : '/usr/local'
     const library = join(prefix, 'opt/mpv/lib/libmpv.2.dylib')
     if (require('node:fs').existsSync(library)) env.LIBMPV_PATH = library
   }
   host = fork(script, args, { cwd, execPath, execArgv: [], env })
-  hostExit = new Promise(resolve => host.once('close', code => {
+  hostExit = new Promise(resolve => host.once('close', (code,signal) => {
     resolve(code)
-    if (!quitting) fail(Error('本机服务已退出'))
+    if (!quitting) fail(Error(`本机服务已退出（${signal ?? code}）`))
   }))
   host.on('error', fail)
   const deadline = setTimeout(() => fail(Error('启动超时')), 30000)
-  const { port, token, failedSources } = await new Promise(resolve => host.once('message', resolve))
+  const { port, token, failedSources, startupError } = await new Promise(resolve => host.once('message', resolve))
   clearTimeout(deadline)
   if (quitting) return
+  if (startupError) throw Error(startupError)
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !token) throw Error('无效的 Host 响应')
   const url = `http://127.0.0.1:${port}/music`
   win = new BrowserWindow({ width: 1160, height: 780, minWidth: 380, minHeight: 540,

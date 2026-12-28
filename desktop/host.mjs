@@ -53,5 +53,6 @@ try {
   if (!closing) process.send({ port, token, failedSources })
 } catch (error) {
   console.error('Nekotave Host:', error.message)
+  if (process.connected) await new Promise(resolve => process.send({startupError:error.message},resolve))
   await shutdown()
 }
