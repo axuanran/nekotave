@@ -30,6 +30,9 @@ jobs:
       - name: Verify desktop tag
         if: startsWith(github.ref, 'refs/tags/')
         run: node -e "if(process.env.GITHUB_REF_NAME !== 'desktop-v'+require('./package.json').version) process.exit(1)"
+      - name: Install player dependencies for desktop integration tests
+        working-directory: .
+        run: npm ci --ignore-scripts
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
