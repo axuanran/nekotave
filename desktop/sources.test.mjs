@@ -4,10 +4,18 @@ import { createHash } from 'node:crypto'
 import { mkdtemp,rm,writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { sqliteLocation } from '../main.ts'
 import {Context} from 'cordis'
 import sources from '../plugins/sources/index.ts'
 import {repository,validate,download,installed,install,remove,loadSources} from './sources.mjs'
 const input='https://github.com/Example/Music.git'
+test('Cordis SQLite 保留 Windows 盘符和路径中的特殊字符',()=>{
+  for (const [path,windows] of [[String.raw`C:\Users\测试 #1%\music.db`,true],['/tmp/测试 #1%/music.db',false]]) {
+    const url = new URL(sqliteLocation(path,windows),'file:///app/')
+    assert.equal(fileURLToPath(url,{windows}),path)
+  }
+})
 const pkg={format:1,id:'demo',version:'1.0.0',files:{'dist/index.js':`export default {name:'demo',inject:['sources'],apply(ctx){ctx.effect(()=>ctx.sources.register({id:'demo',name:'Demo',resolve(){},locate(){}}))}}`}}
 const data=JSON.stringify(pkg),digest='sha256:'+createHash('sha256').update(data).digest('hex')
 const mock=(hash=digest)=>async (url,opts)=>{

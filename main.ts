@@ -2,6 +2,7 @@ import { Context } from 'cordis'
 import Loader, { type EntryOptions } from '@cordisjs/plugin-loader'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type {} from '@cordisjs/plugin-database'
 import type {} from './plugins/engine-libmpv/index.ts'
 import type {} from './plugins/sources/index.ts'
@@ -12,6 +13,11 @@ import type {} from './plugins/cli/index.ts'
 import type {} from './plugins/actions/index.ts'
 import type {} from './plugins/preferences/index.ts'
 import type {} from './plugins/track-actions/index.ts'
+
+// Cordis SQLite resolves its config as a URL. Raw drive letters become URL schemes.
+export function sqliteLocation(absolutePath: string, windows = process.platform === 'win32') {
+  return pathToFileURL(absolutePath, { windows }).href
+}
 
 export async function start(path?: string, nullAudio?: boolean, interactive = false) {
   const entries: EntryOptions[] = JSON.parse(await readFile(process.env.MUSIC_CONFIG ?? new URL('./music.json', import.meta.url), 'utf8'))
@@ -28,7 +34,7 @@ export async function start(path?: string, nullAudio?: boolean, interactive = fa
   try {
     for (const entry of entries) {
       if (entry.id === 'cli' && !interactive) continue
-      if (entry.id === 'sqlite') entry.config = { ...entry.config, path: resolve(path ?? entry.config?.path ?? 'music.db') }
+      if (entry.id === 'sqlite') entry.config = { ...entry.config, path: sqliteLocation(resolve(path ?? entry.config?.path ?? 'music.db')) }
       if (entry.id === 'engine' && nullAudio !== undefined) entry.config = { ...entry.config, nullAudio }
       await ctx.loader.root.create(entry)
       await Promise.all(ctx.loader.getTasks())
