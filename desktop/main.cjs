@@ -7,6 +7,12 @@ const { setTimeout: delay } = require('node:timers/promises')
 const smoke = process.argv.includes('--smoke')
 if (smoke) app.setPath('userData', mkdtempSync(join(tmpdir(), 'nekotave-smoke-')))
 let host, win, quitting = false, hostExit
+let stage = 'Electron startup'
+function trace(message) {
+  if (smoke && process.env.NEKOTAVE_SMOKE_TRACE)
+    require('node:fs').appendFileSync(process.env.NEKOTAVE_SMOKE_TRACE, `${message}\n`)
+}
+function phase(name) { stage = name; trace(name) }
 function finish(code = 0) {
   if (quitting) return
   quitting = true
@@ -25,7 +31,7 @@ function finish(code = 0) {
 }
 function fail(error) {
   if (quitting) return
-  if (smoke) console.error(error)
+  if (smoke) { trace(`${stage}: ${error.stack ?? error}`); console.error(error) }
   else dialog.showErrorBox('Nekotave', '本机播放器运行失败。\n' + error.message)
   finish(1)
 }
@@ -40,6 +46,7 @@ async function run() {
   const args = smoke ? ['--smoke'] : process.argv.includes('--no-sources') ? ['--no-sources'] : []
   const env = { ...process.env }
   if (process.platform === 'win32' && app.isPackaged && !env.LIBMPV_PATH) {
+    phase('libmpv setup')
     const library = await require('./win-mpv.cjs').resolveMpv(join(cwd,'libmpv'),dialog,
       (...args) => require('electron').net.fetch(...args),smoke)
     if (!library || quitting) return finish()
@@ -50,7 +57,12 @@ async function run() {
     const library = join(prefix, 'opt/mpv/lib/libmpv.2.dylib')
     if (require('node:fs').existsSync(library)) env.LIBMPV_PATH = library
   }
-  host = fork(script, args, { cwd, execPath, execArgv: [], env })
+  phase('Host startup')
+  host = fork(script, args, { cwd, execPath, execArgv: [], env, silent: smoke })
+  if (smoke) {
+    host.stdout.resume()
+    host.stderr.on('data', chunk => trace(String(chunk)))
+  }
   hostExit = new Promise(resolve => host.once('close', (code,signal) => {
     resolve(code)
     if (!quitting) fail(Error(`本机服务已退出（${signal ?? code}）`))
@@ -63,6 +75,7 @@ async function run() {
   if (startupError) throw Error(startupError)
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !token) throw Error('无效的 Host 响应')
   const url = `http://127.0.0.1:${port}/music`
+  phase('WebUI startup')
   win = new BrowserWindow({ width: 1160, height: 780, minWidth: 380, minHeight: 540,
     show: false, title: 'Nekotave',
     webPreferences: { preload: join(__dirname, 'preload.cjs'), nodeIntegration: false,
@@ -103,6 +116,7 @@ async function run() {
     for (let i = 0; i < 100; ++i) {
       const ready = await wc.executeJavaScript(`typeof require==='undefined' && !!sessionStorage.getItem('nekotave-key') && [...document.querySelectorAll('*')].some(el => el.shadowRoot?.querySelector('form')?.hidden && el.shadowRoot.querySelector('#play'))`)
       if (ready) {
+        phase('local playback')
         console.log('Nekotave desktop WebUI authenticated')
         const file = join(cwd,'smoke.wav'), wav = Buffer.alloc(80044)
         wav.write('RIFF');wav.write('WAVEfmt ',8);wav.write('data',36)
@@ -113,7 +127,7 @@ async function run() {
         host.send({files:[file]})
         const report = await Promise.race([result, delay(10000).then(()=>null)])
         if (!report?.playing || report.failed) throw Error('本地音频播放验证失败')
-        console.log('Nekotave desktop playback OK');win.close();return
+        phase('shutdown');console.log('Nekotave desktop playback OK');win.close();return
       }
       await delay(100)
     }

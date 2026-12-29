@@ -46,11 +46,17 @@ jobs:
         run: |
           Remove-Item Env:LIBMPV_PATH -ErrorAction SilentlyContinue
           $env:NEKOTAVE_SMOKE_MARKER = Join-Path $env:RUNNER_TEMP 'nekotave-smoke.ok'
+          $env:NEKOTAVE_SMOKE_TRACE = Join-Path $env:RUNNER_TEMP 'nekotave-smoke.trace'
           $p = Start-Process -FilePath .\dist\win-unpacked\Nekotave.exe -ArgumentList '--smoke' -PassThru -RedirectStandardOutput smoke.log -RedirectStandardError smoke.err
-          if (!$p.WaitForExit(360000)) { $p.Kill($true); throw 'Desktop smoke timeout' }
+          if (!$p.WaitForExit(360000)) { $p.Kill($true) }
           $p.WaitForExit()
           Get-Content smoke.log,smoke.err
-          if ($p.ExitCode -ne 0 -or !(Test-Path $env:NEKOTAVE_SMOKE_MARKER)) { throw 'Windows playback failed' }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $env:NEKOTAVE_SMOKE_MARKER)) {
+            $details = Get-Content $env:NEKOTAVE_SMOKE_TRACE,smoke.err -ErrorAction SilentlyContinue | Select-Object -Last 30
+            $text = ($details -join ' | ') -replace '%','%25'
+            Write-Output "::error::Windows playback failed ($($p.ExitCode)): $text"
+            exit 1
+          }
       - name: Test packaged Linux player
         if: runner.os == 'Linux'
         run: |
